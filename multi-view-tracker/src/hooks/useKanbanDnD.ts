@@ -10,6 +10,14 @@ export const useCustomDnD = () => {
   const ghostRef = useRef<HTMLElement | null>(null);
   const offsetRef = useRef({ x: 0, y: 0 });
   const startPosRef = useRef({ x: 0, y: 0 });
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      document.body.style.touchAction = '';
+    };
+  }, []);
 
   useEffect(() => {
     if (!activeTaskId) return;
@@ -65,6 +73,7 @@ export const useCustomDnD = () => {
         ghostRef.current.parentNode.removeChild(ghostRef.current);
       }
       ghostRef.current = null;
+      document.body.style.touchAction = '';
       endDrag();
       document.removeEventListener('pointermove', onPointerMove);
       document.removeEventListener('pointerup', onPointerUp);
@@ -80,49 +89,76 @@ export const useCustomDnD = () => {
   }, [activeTaskId, updateTaskStatus, hoveredStatus, setHoveredStatus, endDrag]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLElement>, _taskId: string, taskObj: any, status: Status) => {
-    // Only primary button
     if (e.button !== 0) return;
     
-    // Create clone
     const target = e.currentTarget;
     const rect = target.getBoundingClientRect();
-    const clone = target.cloneNode(true) as HTMLElement;
-    
-    clone.style.width = `${rect.width}px`;
-    clone.style.height = `${rect.height}px`;
-    clone.style.position = 'fixed';
-    clone.style.top = '0';
-    clone.style.left = '0';
-    clone.style.zIndex = '9999';
-    clone.style.opacity = '0.9';
-    clone.style.boxShadow = '0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)';
-    clone.style.transform = `translate(${rect.left}px, ${rect.top}px)`;
-    clone.style.transition = 'none';
-    clone.style.pointerEvents = 'auto'; // Will toggle during move
-    clone.style.cursor = 'grabbing';
-    clone.style.margin = '0';
-    
-    // Add rotation for effect
-    clone.style.transform += ' rotate(2deg)';
-    
-    document.body.appendChild(clone);
-    ghostRef.current = clone;
-    
-    offsetRef.current = {
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top
-    };
-    startPosRef.current = {
-      x: rect.left,
-      y: rect.top
+    const clientX = e.clientX;
+    const clientY = e.clientY;
+    const pointerId = e.pointerId;
+
+    const startDrag = () => {
+      const clone = target.cloneNode(true) as HTMLElement;
+      
+      clone.style.width = `${rect.width}px`;
+      clone.style.height = `${rect.height}px`;
+      clone.style.position = 'fixed';
+      clone.style.top = '0';
+      clone.style.left = '0';
+      clone.style.zIndex = '9999';
+      clone.style.opacity = '0.9';
+      clone.style.boxShadow = '0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)';
+      clone.style.transform = `translate(${rect.left}px, ${rect.top}px) rotate(2deg)`;
+      clone.style.transition = 'none';
+      clone.style.pointerEvents = 'none';
+      clone.style.margin = '0';
+      
+      document.body.appendChild(clone);
+      ghostRef.current = clone;
+      
+      offsetRef.current = {
+        x: clientX - rect.left,
+        y: clientY - rect.top
+      };
+      startPosRef.current = {
+        x: rect.left,
+        y: rect.top
+      };
+
+      target.setPointerCapture(pointerId);
+      document.body.style.touchAction = 'none';
+      useDnDStore.getState().startDrag(taskObj, status);
     };
 
-    // Prevent default drag and select
-    e.preventDefault();
-    target.setPointerCapture(e.pointerId);
+    if (e.pointerType === 'touch') {
+      timeoutRef.current = setTimeout(startDrag, 250);
+      
+      const cancelDrag = () => {
+        if (timeoutRef.current) clearTimeout(timeoutRef.current);
+        cleanupListeners();
+      };
+      
+      const onMove = (moveEvent: PointerEvent) => {
+        const dx = Math.abs(moveEvent.clientX - clientX);
+        const dy = Math.abs(moveEvent.clientY - clientY);
+        if (dx > 8 || dy > 8) {
+          cancelDrag();
+        }
+      };
 
-    // Initial state setup
-    useDnDStore.getState().startDrag(taskObj, status);
+      const cleanupListeners = () => {
+        target.removeEventListener('pointerup', cancelDrag);
+        target.removeEventListener('pointercancel', cancelDrag);
+        target.removeEventListener('pointermove', onMove);
+      };
+
+      target.addEventListener('pointerup', cancelDrag);
+      target.addEventListener('pointercancel', cancelDrag);
+      target.addEventListener('pointermove', onMove);
+    } else {
+      e.preventDefault();
+      startDrag();
+    }
   };
 
   return { handlePointerDown };

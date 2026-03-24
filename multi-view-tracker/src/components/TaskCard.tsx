@@ -61,7 +61,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, onPointerDown }) => {
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
       style={{ transform: transformStyle }}
-      className={`card-3d-dynamic bg-white/90 dark:bg-purple-900/40 backdrop-blur-sm p-4 rounded-xl shadow-sm border border-white/60 dark:border-white/10 cursor-grab active:cursor-grabbing group relative select-none touch-none transition-colors ${
+      className={`card-3d-dynamic bg-white/90 dark:bg-purple-900/40 backdrop-blur-sm p-4 rounded-xl shadow-sm border border-white/60 dark:border-white/10 cursor-grab active:cursor-grabbing group relative select-none transition-colors ${
         isDragging ? 'opacity-30 border-dashed bg-white/40 dark:bg-purple-800/40' : 'hover:shadow-2xl hover:border-white dark:hover:border-purple-400/50 z-10 hover:bg-white/95 dark:hover:bg-purple-900/60'
       }`}
     >
